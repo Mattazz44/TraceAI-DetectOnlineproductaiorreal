@@ -1,9 +1,31 @@
 import { useEffect, useRef } from 'react'
 
+function readViewportDimensions(canvas) {
+  const docEl = document.documentElement
+  const vv = window.visualViewport
+  const rect = canvas.getBoundingClientRect()
+
+  const cssWidth =
+    (vv?.width ? Math.min(docEl.clientWidth || vv.width, vv.width) : 0) ||
+    docEl.clientWidth ||
+    rect.width ||
+    window.innerWidth
+  const cssHeight =
+    rect.height ||
+    docEl.clientHeight ||
+    vv?.height ||
+    window.innerHeight
+
+  return {
+    w: Math.max(1, Math.round(cssWidth)),
+    h: Math.max(1, Math.round(cssHeight)),
+  }
+}
+
 /**
  * Lightweight halftone / dithered matrix canvas backdrop.
- * Smoothly blends palette when switching between Light and Dark themes,
- * and reacts to mouse movement, touch gestures, and a gentle ambient wave.
+ * Uses CSS percentage sizing only (no inline pixel width/height) so mobile
+ * viewports and DevTools device emulation never zoom out when resizing.
  */
 export default function InteractiveBackground({ theme = 'light', paused = false }) {
   const canvasRef = useRef(null)
@@ -47,24 +69,6 @@ export default function InteractiveBackground({ theme = 'light', paused = false 
     const darkBase = [148, 163, 184]
     const lightActive = [11, 110, 79]
     const darkActive = [52, 211, 153]
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      width = window.innerWidth
-      height = window.innerHeight
-      spacing = width < 768 ? 26 : 28
-
-      canvas.width = Math.max(1, Math.floor(width * dpr))
-      canvas.height = Math.max(1, Math.floor(height * dpr))
-      canvas.style.width = `${width}px`
-      canvas.style.height = `${height}px`
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-
-      cols = Math.ceil(width / spacing) + 1
-      rows = Math.ceil(height / spacing) + 1
-      offsetX = (width - (cols - 1) * spacing) / 2
-      offsetY = (height - (rows - 1) * spacing) / 2
-    }
 
     const drawFrame = (timeMs) => {
       ctx.clearRect(0, 0, width, height)
@@ -160,6 +164,28 @@ export default function InteractiveBackground({ theme = 'light', paused = false 
       }
     }
 
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const { w, h } = readViewportDimensions(canvas)
+      width = w
+      height = h
+      spacing = width < 768 ? 26 : 28
+
+      canvas.width = Math.max(1, Math.floor(width * dpr))
+      canvas.height = Math.max(1, Math.floor(height * dpr))
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+      cols = Math.ceil(width / spacing) + 1
+      rows = Math.ceil(height / spacing) + 1
+      offsetX = (width - (cols - 1) * spacing) / 2
+      offsetY = (height - (rows - 1) * spacing) / 2
+
+      if (prefersReduced || paused) {
+        darkMix = themeRef.current === 'dark' ? 1 : 0
+        drawFrame(0)
+      }
+    }
+
     const stopLoop = () => {
       if (rafId !== null) {
         cancelAnimationFrame(rafId)
@@ -224,7 +250,14 @@ export default function InteractiveBackground({ theme = 'light', paused = false 
     resize()
     startLoop()
 
+    let resizeObserver = null
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => resize())
+      resizeObserver.observe(document.documentElement)
+    }
+
     window.addEventListener('resize', resize, { passive: true })
+    window.visualViewport?.addEventListener('resize', resize, { passive: true })
     window.addEventListener('mousemove', handleMouseMove, { passive: true })
     document.addEventListener('mouseleave', handleMouseLeave)
     window.addEventListener('touchstart', handleTouchMove, { passive: true })
@@ -236,7 +269,9 @@ export default function InteractiveBackground({ theme = 'light', paused = false 
 
     return () => {
       stopLoop()
+      resizeObserver?.disconnect()
       window.removeEventListener('resize', resize)
+      window.visualViewport?.removeEventListener('resize', resize)
       window.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseleave', handleMouseLeave)
       window.removeEventListener('touchstart', handleTouchMove)
@@ -249,16 +284,19 @@ export default function InteractiveBackground({ theme = 'light', paused = false 
   }, [paused])
 
   useEffect(() => {
-    // Redraw static frame immediately on theme switch when animation is paused or reduced.
     if (!paused && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const { w, h } = readViewportDimensions(canvas)
+    canvas.width = Math.max(1, Math.floor(w * dpr))
+    canvas.height = Math.max(1, Math.floor(h * dpr))
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
     const isDark = theme === 'dark'
     const base = isDark ? [148, 163, 184] : [71, 85, 105]
-    const w = window.innerWidth
-    const h = window.innerHeight
     const spacing = w < 768 ? 26 : 28
     const cols = Math.ceil(w / spacing) + 1
     const rows = Math.ceil(h / spacing) + 1
@@ -277,10 +315,11 @@ export default function InteractiveBackground({ theme = 'light', paused = false 
   }, [theme, paused])
 
   return (
-    <canvas
-      ref={canvasRef}
+    <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 block size-full"
-    />
+      className="pointer-events-none fixed inset-0 -z-10 h-full w-full max-w-full overflow-hidden"
+    >
+      <canvas ref={canvasRef} className="block h-full w-full max-w-full" />
+    </div>
   )
 }

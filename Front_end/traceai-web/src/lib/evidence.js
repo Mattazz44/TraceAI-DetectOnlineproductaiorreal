@@ -1,3 +1,5 @@
+import { extractDetectionsFromDetails } from './detect.js'
+
 export const STATUS = {
   janggal: {
     label: 'Janggal',
@@ -74,13 +76,26 @@ export function buildEvidence(result) {
     return []
   })
 
-  const regions = (Array.isArray(details.regions) ? details.regions : [])
-    .filter((r) => [r.x, r.y, r.w, r.h].every(Number.isFinite))
-    .map((r, i) => ({ ...r, id: `region-${i}` }))
+  const detections = extractDetectionsFromDetails({
+    detections: result?.detections ?? details.detections,
+    regions: details.regions,
+  })
+
+  const regions = detections.map((det) => ({
+    id: `region-${det.id}`,
+    x: det.box.x / 100,
+    y: det.box.y / 100,
+    w: det.box.width / 100,
+    h: det.box.height / 100,
+    finding: det.finding,
+    category: det.category,
+    label: det.label,
+    confidence: det.confidence,
+  }))
 
   const heatmap = typeof details.heatmap === 'string' ? details.heatmap : null
   const imageMeta = details.imageMeta ?? null
   const modelInfo = details.modelInfo ?? null
 
-  return { findings, regions, heatmap, imageMeta, modelInfo }
+  return { findings, detections, regions, heatmap, imageMeta, modelInfo }
 }

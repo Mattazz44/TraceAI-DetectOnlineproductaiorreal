@@ -36,42 +36,148 @@ const CONFIDENCE_MAP = {
 
 const FINDING_MAP = {
   texture: 'texture',
+  'tekstur permukaan': 'texture',
   text_logo: 'text',
   text: 'text',
+  'teks dan detail logo': 'text',
   lighting: 'lighting',
+  'cahaya dan bayangan': 'lighting',
   metadata: 'metadata',
 }
 
-function clamp01(n) {
-  return Math.min(1, Math.max(0, n))
+const CATEGORY_LABELS = {
+  texture: 'Tekstur permukaan',
+  text: 'Teks dan detail logo',
+  lighting: 'Cahaya dan bayangan',
+  metadata: 'Metadata perangkat (EXIF)',
 }
 
-function parseAnomalyRegion(item) {
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n))
+}
+
+function resolveFindingId(rawFinding, rawCategory) {
+  if (typeof rawFinding === 'string') {
+    const key = rawFinding.trim().toLowerCase()
+    if (FINDING_MAP[key]) return FINDING_MAP[key]
+  }
+  if (typeof rawCategory === 'string') {
+    const key = rawCategory.trim().toLowerCase()
+    if (FINDING_MAP[key]) return FINDING_MAP[key]
+  }
+  return 'texture'
+}
+
+function parsePercentageDetection(item, index) {
+  const boxObj = item?.box
+  if (!boxObj || typeof boxObj !== 'object' || Array.isArray(boxObj)) return null
+
+  const rawX = Number(boxObj.x)
+  const rawY = Number(boxObj.y)
+  const rawW = Number(boxObj.width ?? boxObj.w)
+  const rawH = Number(boxObj.height ?? boxObj.h)
+  if (![rawX, rawY, rawW, rawH].every(Number.isFinite)) return null
+
+  const x = clamp(rawX, 0, 96)
+  const y = clamp(rawY, 0, 96)
+  const width = clamp(rawW, 4, 100 - x)
+  const height = clamp(rawH, 4, 100 - y)
+
+  const finding = resolveFindingId(item.finding, item.category)
+  const category = item.category || CATEGORY_LABELS[finding] || 'Tekstur permukaan'
+  const label = item.label || category
+  const rawConf = typeof item.confidence === 'number' ? item.confidence : item.score
+  const confidence =
+    typeof rawConf === 'number' && Number.isFinite(rawConf)
+      ? clamp(rawConf > 1 ? rawConf / 100 : rawConf, 0, 1)
+      : null
+
+  return {
+    id: item.id ?? index + 1,
+    finding,
+    category,
+    label,
+    confidence,
+    box: {
+      x: Number(x.toFixed(1)),
+      y: Number(y.toFixed(1)),
+      width: Number(width.toFixed(1)),
+      height: Number(height.toFixed(1)),
+    },
+  }
+}
+
+function parseLegacyAnomalyToDetection(item, index) {
   const rawBox = Array.isArray(item?.box)
     ? item.box
     : Array.isArray(item?.bbox)
       ? item.bbox
       : null
-  if (!rawBox || rawBox.length !== 4) return null
 
-  const nums = rawBox.map(Number)
-  if (!nums.every(Number.isFinite)) return null
+  let xPct
+  let yPct
+  let wPct
+  let hPct
 
-  const maxVal = Math.max(...nums)
-  const scale = maxVal > 1.0 ? 1000 : 1
-  const [ymin, xmin, ymax, xmax] = nums.map((v) => clamp01(v / scale))
+  if (rawBox && rawBox.length === 4) {
+    const nums = rawBox.map(Number)
+    if (!nums.every(Number.isFinite)) return null
+    const maxVal = Math.max(...nums)
+    const scale = maxVal > 1.0 ? 1000 : 1
+    const [ymin, xmin, ymax, xmax] = nums.map((v) => clamp(v / scale, 0, 1))
+    xPct = xmin * 100
+    yPct = ymin * 100
+    wPct = Math.max(4, Math.min(100 - xPct, (xmax - xmin) * 100))
+    hPct = Math.max(4, Math.min(100 - yPct, (ymax - ymin) * 100))
+  } else if ([item?.x, item?.y, item?.w, item?.h].every(Number.isFinite)) {
+    xPct = clamp(item.x, 0, 1) * 100
+    yPct = clamp(item.y, 0, 1) * 100
+    wPct = Math.max(4, Math.min(100 - xPct, clamp(item.w, 0, 1) * 100))
+    hPct = Math.max(4, Math.min(100 - yPct, clamp(item.h, 0, 1) * 100))
+  } else {
+    return null
+  }
 
-  const w = Math.max(0.04, Math.min(1 - xmin, xmax - xmin))
-  const h = Math.max(0.04, Math.min(1 - ymin, ymax - ymin))
+  const finding = resolveFindingId(item?.finding, item?.category)
+  const category = item?.category || CATEGORY_LABELS[finding] || 'Tekstur permukaan'
+  const label = item?.label || category
+  const rawConf = typeof item?.confidence === 'number' ? item.confidence : item?.score
+  const confidence =
+    typeof rawConf === 'number' && Number.isFinite(rawConf)
+      ? clamp(rawConf > 1 ? rawConf / 100 : rawConf, 0, 1)
+      : null
 
   return {
-    x: xmin,
-    y: ymin,
-    w,
-    h,
-    finding: FINDING_MAP[item?.finding] ?? 'texture',
-    score: typeof item?.score === 'number' ? item.score : undefined,
+    id: item?.id ?? index + 1,
+    finding,
+    category,
+    label,
+    confidence,
+    box: {
+      x: Number(xPct.toFixed(1)),
+      y: Number(yPct.toFixed(1)),
+      width: Number(wPct.toFixed(1)),
+      height: Number(hPct.toFixed(1)),
+    },
   }
+}
+
+export function extractDetectionsFromDetails(source) {
+  if (!source) return []
+
+  if (Array.isArray(source.detections) && source.detections.length > 0) {
+    return source.detections.map(parsePercentageDetection).filter(Boolean)
+  }
+
+  if (Array.isArray(source.anomalies) && source.anomalies.length > 0) {
+    return source.anomalies.map(parseLegacyAnomalyToDetection).filter(Boolean)
+  }
+
+  if (Array.isArray(source.regions) && source.regions.length > 0) {
+    return source.regions.map(parseLegacyAnomalyToDetection).filter(Boolean)
+  }
+
+  return []
 }
 
 export function normaliseBackendData(data) {
@@ -97,11 +203,25 @@ export function normaliseBackendData(data) {
     confidencePercent = CONFIDENCE_MAP[data.model_confidence.toLowerCase()]
   }
 
-  const regions = Array.isArray(data.anomalies)
-    ? data.anomalies.map(parseAnomalyRegion).filter(Boolean)
-    : Array.isArray(data.details?.regions)
-      ? data.details.regions
-      : []
+  const detections = isAiGenerated
+    ? extractDetectionsFromDetails({
+        detections: data.detections ?? data.details?.detections,
+        anomalies: data.anomalies,
+        regions: data.details?.regions,
+      })
+    : []
+
+  const regions = detections.map((det) => ({
+    id: `det-${det.id}`,
+    x: det.box.x / 100,
+    y: det.box.y / 100,
+    w: det.box.width / 100,
+    h: det.box.height / 100,
+    finding: det.finding,
+    category: det.category,
+    label: det.label,
+    confidence: det.confidence,
+  }))
 
   const heatmap =
     typeof data.heatmap === 'string' && data.heatmap.startsWith('data:image/')
@@ -110,6 +230,7 @@ export function normaliseBackendData(data) {
 
   const details = {
     breakdown: data.breakdown ?? data.details?.breakdown ?? null,
+    detections,
     regions,
     heatmap,
     imageMeta: data.image_meta ?? data.details?.imageMeta ?? null,
@@ -131,6 +252,7 @@ export function normaliseBackendData(data) {
     modelFile: data.model_file ?? null,
     isFallbackModel: data.is_final_model === false,
     modelWarning: data.model_warning ?? null,
+    detections,
     details,
   }
 }

@@ -377,23 +377,53 @@ def preprocess_image(pil_img: Image.Image) -> tuple[torch.Tensor, tuple[float, f
 
 def _extract_cam_boxes(
     cam_up: np.ndarray,
+    patch_prob_up: np.ndarray | None,
     crop_rect: tuple[float, float, float, float],
+    global_ai_prob: float,
     max_boxes: int = 3,
 ) -> list[dict]:
     grid_h, grid_w = cam_up.shape
     off_x, off_y, crop_w, crop_h = crop_rect
 
-    def to_orig_box(r0: int, c0: int, r1: int, c1: int) -> list[int]:
-        y0 = off_y + (r0 / grid_h) * crop_h
-        x0 = off_x + (c0 / grid_w) * crop_w
-        y1 = off_y + ((r1 + 1) / grid_h) * crop_h
-        x1 = off_x + ((c1 + 1) / grid_w) * crop_w
-        return [
-            max(0, min(1000, int(round(y0 * 1000)))),
-            max(0, min(1000, int(round(x0 * 1000)))),
-            max(0, min(1000, int(round(y1 * 1000)))),
-            max(0, min(1000, int(round(x1 * 1000)))),
-        ]
+    def to_pct_rect(r0: int, c0: int, r1: int, c1: int) -> dict:
+        y0 = (off_y + (r0 / grid_h) * crop_h) * 100.0
+        x0 = (off_x + (c0 / grid_w) * crop_w) * 100.0
+        y1 = (off_y + ((r1 + 1) / grid_h) * crop_h) * 100.0
+        x1 = (off_x + ((c1 + 1) / grid_w) * crop_w) * 100.0
+
+        # Ensure boxes have a readable minimum footprint without exceeding [0, 100].
+        min_span = 12.0
+        if (x1 - x0) < min_span:
+            cx = 0.5 * (x0 + x1)
+            x0 = cx - 0.5 * min_span
+            x1 = cx + 0.5 * min_span
+        if (y1 - y0) < min_span:
+            cy = 0.5 * (y0 + y1)
+            y0 = cy - 0.5 * min_span
+            y1 = cy + 0.5 * min_span
+
+        x0 = max(0.0, min(100.0 - min_span, x0))
+        y0 = max(0.0, min(100.0 - min_span, y0))
+        x1 = max(x0 + min_span, min(100.0, x1))
+        y1 = max(y0 + min_span, min(100.0, y1))
+
+        return {
+            "x": round(x0, 1),
+            "y": round(y0, 1),
+            "width": round(x1 - x0, 1),
+            "height": round(y1 - y0, 1),
+        }
+
+    def region_confidence(mask_slice: np.ndarray, r0: int, c0: int, r1: int, c1: int, mean_act: float) -> float:
+        base_prob = global_ai_prob / 100.0
+        if patch_prob_up is not None:
+            sub_probs = patch_prob_up[r0 : r1 + 1, c0 : c1 + 1]
+            masked_vals = sub_probs[mask_slice] if mask_slice.any() else sub_probs.ravel()
+            peak_patch = float(np.percentile(masked_vals, 85)) if masked_vals.size else base_prob
+            conf = 0.55 * peak_patch + 0.45 * min(0.99, base_prob * (0.75 + 0.35 * mean_act))
+        else:
+            conf = min(0.99, base_prob * (0.72 + 0.35 * mean_act))
+        return round(float(max(0.50, min(0.99, conf))), 2)
 
     def connected_components(mask: np.ndarray) -> list[dict]:
         visited = np.zeros_like(mask, dtype=bool)
@@ -424,31 +454,48 @@ def _extract_cam_boxes(
                                 visited[nr, nc] = True
                                 stack.append((nr, nc))
 
-                    ymin, xmin, ymax, xmax = to_orig_box(r0, c0, r1, c1)
-                    if area >= 36 and (ymax - ymin) >= 90 and (xmax - xmin) >= 90:
-                        mean_act = score_sum / area
-                        regions.append({
-                            "box": [ymin, xmin, ymax, xmax],
-                            "score": round(mean_act, 3),
-                            "rank": mean_act * (area ** 0.3),
-                        })
+                    if area >= 28:
+                        pct_box = to_pct_rect(r0, c0, r1, c1)
+                        # Cap overly sprawling boxes that cover almost the entire frame (> 82% area).
+                        if pct_box["width"] * pct_box["height"] <= 8200.0:
+                            mean_act = score_sum / area
+                            sub_mask = mask[r0 : r1 + 1, c0 : c1 + 1]
+                            conf = region_confidence(sub_mask, r0, c0, r1, c1, mean_act)
+                            ymin = int(round(pct_box["y"] * 10.0))
+                            xmin = int(round(pct_box["x"] * 10.0))
+                            ymax = min(1000, int(round((pct_box["y"] + pct_box["height"]) * 10.0)))
+                            xmax = min(1000, int(round((pct_box["x"] + pct_box["width"]) * 10.0)))
+                            regions.append({
+                                "pct_box": pct_box,
+                                "box": [ymin, xmin, ymax, xmax],
+                                "score": round(mean_act, 3),
+                                "confidence": conf,
+                                "rank": mean_act * (area ** 0.28),
+                            })
         regions.sort(key=lambda x: x["rank"], reverse=True)
         return regions[:max_boxes]
 
-    for thr in (0.55, 0.42, 0.28):
+    for thr in (0.62, 0.48, 0.34):
         found = connected_components(cam_up >= thr)
         if found:
             return found
 
     pr, pc = np.unravel_index(int(np.argmax(cam_up)), cam_up.shape)
-    cy = off_y + ((pr + 0.5) / grid_h) * crop_h
-    cx = off_x + ((pc + 0.5) / grid_w) * crop_w
-    half = 0.18
-    ymin = max(0, int(round((cy - half) * 1000)))
-    xmin = max(0, int(round((cx - half) * 1000)))
-    ymax = min(1000, int(round((cy + half) * 1000)))
-    xmax = min(1000, int(round((cx + half) * 1000)))
-    return [{"box": [ymin, xmin, ymax, xmax], "score": round(float(cam_up[pr, pc]), 3)}]
+    r0, r1 = max(0, pr - 12), min(grid_h - 1, pr + 12)
+    c0, c1 = max(0, pc - 12), min(grid_w - 1, pc + 12)
+    pct_box = to_pct_rect(r0, c0, r1, c1)
+    peak_val = float(cam_up[pr, pc])
+    conf = region_confidence(np.ones((r1 - r0 + 1, c1 - c0 + 1), dtype=bool), r0, c0, r1, c1, peak_val)
+    ymin = int(round(pct_box["y"] * 10.0))
+    xmin = int(round(pct_box["x"] * 10.0))
+    ymax = min(1000, int(round((pct_box["y"] + pct_box["height"]) * 10.0)))
+    xmax = min(1000, int(round((pct_box["x"] + pct_box["width"]) * 10.0)))
+    return [{
+        "pct_box": pct_box,
+        "box": [ymin, xmin, ymax, xmax],
+        "score": round(peak_val, 3),
+        "confidence": conf,
+    }]
 
 
 def _render_heatmap_data_url(
@@ -494,10 +541,12 @@ def _render_heatmap_data_url(
     return f"data:image/png;base64,{b64}"
 
 
-def predict_with_gradcam(pil_img: Image.Image) -> tuple[float, float, np.ndarray | None, tuple[float, float, float, float]]:
+def predict_with_gradcam(
+    pil_img: Image.Image,
+) -> tuple[float, float, np.ndarray | None, np.ndarray | None, tuple[float, float, float, float]]:
     """
     Runs inference (with horizontal-flip TTA when enabled in traceai_config_final.json)
-    and computes Grad-CAM over the log-odds difference (AI_GENERATED - NON_AI).
+    and extracts both Swin final-layer patch AI scores and Grad-CAM spatial saliency.
     """
     input_tensor, crop_rect = preprocess_image(pil_img)
     model = MODEL_ARTIFACT["model"]
@@ -505,6 +554,7 @@ def predict_with_gradcam(pil_img: Image.Image) -> tuple[float, float, np.ndarray
     ai_idx = MODEL_ARTIFACT["ai_index"]
     non_ai_idx = MODEL_ARTIFACT["non_ai_index"]
     use_tta = bool(MODEL_ARTIFACT.get("tta", False))
+    patch_probs_t = None
 
     with torch.enable_grad():
         x = input_tensor.detach().clone().requires_grad_(True)
@@ -522,6 +572,10 @@ def predict_with_gradcam(pil_img: Image.Image) -> tuple[float, float, np.ndarray
             grads_2d = grads.detach()[0].transpose(0, 1).reshape(1, -1, side, side)
             weights = grads_2d.mean(dim=(2, 3), keepdim=True)
             cam = F.relu((weights * acts_2d).sum(dim=1, keepdim=True))
+
+            with torch.no_grad():
+                patch_logits = model.classifier(last_seq.detach())
+                patch_probs_t = torch.softmax(patch_logits, dim=-1)[0, :, ai_idx].reshape(1, 1, side, side)
         else:
             feats = model.features(x)
             pooled = model.avgpool(feats)
@@ -538,7 +592,16 @@ def predict_with_gradcam(pil_img: Image.Image) -> tuple[float, float, np.ndarray
         with torch.no_grad():
             flipped = torch.flip(input_tensor, dims=[3])
             if "swin" in arch:
-                logits_flip = model(pixel_values=flipped).logits
+                swin_flip = model.swin(pixel_values=flipped)
+                logits_flip = model.classifier(swin_flip.pooler_output)
+                side_f = int(round(swin_flip.last_hidden_state.shape[1] ** 0.5))
+                flip_patch_logits = model.classifier(swin_flip.last_hidden_state)
+                flip_patch_probs = torch.softmax(flip_patch_logits, dim=-1)[0, :, ai_idx].reshape(
+                    1, 1, side_f, side_f
+                )
+                flip_patch_probs = torch.flip(flip_patch_probs, dims=[3])
+                if patch_probs_t is not None:
+                    patch_probs_t = 0.5 * (patch_probs_t + flip_patch_probs)
             else:
                 logits_flip = model(flipped)
             probs_flip = torch.softmax(logits_flip, dim=1)
@@ -549,15 +612,26 @@ def predict_with_gradcam(pil_img: Image.Image) -> tuple[float, float, np.ndarray
     ai_score = float(round(probs[0, ai_idx].item() * 100.0, 2))
     non_ai_score = float(round(probs[0, non_ai_idx].item() * 100.0, 2))
 
-    cam_np = cam.squeeze().cpu().numpy()
-    cam_max = float(cam_np.max()) if cam_np.size else 0.0
-    cam_min = float(cam_np.min()) if cam_np.size else 0.0
+    cam_raw = cam.squeeze().cpu().numpy()
+    cam_max = float(cam_raw.max()) if cam_raw.size else 0.0
+    cam_min = float(cam_raw.min()) if cam_raw.size else 0.0
     if cam_max > cam_min:
-        cam_np = (cam_np - cam_min) / (cam_max - cam_min)
+        cam_norm = (cam_raw - cam_min) / (cam_max - cam_min)
     else:
-        cam_np = None
+        cam_norm = None
 
-    return ai_score, non_ai_score, cam_np, crop_rect
+    patch_prob_np = patch_probs_t.squeeze().cpu().numpy() if patch_probs_t is not None else None
+    if patch_prob_np is not None:
+        p_max = float(patch_prob_np.max())
+        p_min = float(patch_prob_np.min())
+        p_norm = (patch_prob_np - p_min) / (p_max - p_min) if p_max > p_min else patch_prob_np
+        combined = 0.55 * cam_norm + 0.45 * p_norm if cam_norm is not None else p_norm
+        c_max, c_min = float(combined.max()), float(combined.min())
+        cam_np = (combined - c_min) / (c_max - c_min) if c_max > c_min else combined
+    else:
+        cam_np = cam_norm
+
+    return ai_score, non_ai_score, cam_np, patch_prob_np, crop_rect
 
 
 def _compute_calibrated_confidence(ai_prob: float, threshold_pct: float) -> tuple[float, str]:
@@ -659,7 +733,7 @@ async def scan_product_image(image: UploadFile = File(...)):
         metadata_desc = "Tidak ditemukan informasi kamera EXIF maupun tanda tangan kriptografi C2PA."
 
     try:
-        ai_prob, non_ai_prob, cam_np, crop_rect = predict_with_gradcam(oriented_img)
+        ai_prob, non_ai_prob, cam_np, patch_prob_np, crop_rect = predict_with_gradcam(oriented_img)
     except Exception as exc:
         raise HTTPException(
             status_code=500,
@@ -689,22 +763,64 @@ async def scan_product_image(image: UploadFile = File(...)):
     lighting_abnormal = is_ai_generated and ai_prob >= 90.0
 
     anomalies = []
+    detections = []
     heatmap_data_url = None
     if is_ai_generated and cam_np is not None:
         cam_t = torch.from_numpy(cam_np.astype(np.float32)).unsqueeze(0).unsqueeze(0)
         cam_up = F.interpolate(cam_t, size=(100, 100), mode="bilinear", align_corners=False).squeeze().numpy()
-        raw_boxes = _extract_cam_boxes(cam_up, crop_rect=crop_rect, max_boxes=3)
 
-        flagged_findings = ["texture", "text_logo"]
+        patch_prob_up = None
+        if patch_prob_np is not None:
+            p_t = torch.from_numpy(patch_prob_np.astype(np.float32)).unsqueeze(0).unsqueeze(0)
+            patch_prob_up = (
+                F.interpolate(p_t, size=(100, 100), mode="bilinear", align_corners=False)
+                .squeeze()
+                .numpy()
+            )
+
+        raw_boxes = _extract_cam_boxes(
+            cam_up,
+            patch_prob_up=patch_prob_up,
+            crop_rect=crop_rect,
+            global_ai_prob=ai_prob,
+            max_boxes=3,
+        )
+
+        finding_catalog = [
+            {
+                "key": "texture",
+                "category": "Tekstur permukaan",
+                "label": "Anomali Tekstur",
+            },
+            {
+                "key": "text_logo",
+                "category": "Teks dan detail logo",
+                "label": "Distorsi Tepi & Detail",
+            },
+        ]
         if lighting_abnormal:
-            flagged_findings.append("lighting")
+            finding_catalog.append({
+                "key": "lighting",
+                "category": "Cahaya dan bayangan",
+                "label": "Anomali Pencahayaan",
+            })
 
         for idx, item in enumerate(raw_boxes):
+            meta = finding_catalog[idx % len(finding_catalog)]
+            detections.append({
+                "id": idx + 1,
+                "finding": meta["key"],
+                "category": meta["category"],
+                "label": meta["label"],
+                "confidence": item["confidence"],
+                "box": item["pct_box"],
+            })
             anomalies.append({
                 "box": item["box"],
-                "label": "Area janggal",
-                "finding": flagged_findings[idx % len(flagged_findings)],
+                "label": meta["label"],
+                "finding": meta["key"],
                 "score": item["score"],
+                "confidence": item["confidence"],
             })
 
         heatmap_data_url = _render_heatmap_data_url(
@@ -753,6 +869,7 @@ async def scan_product_image(image: UploadFile = File(...)):
                 "tta": MODEL_ARTIFACT["tta"],
                 "threshold": threshold_pct,
             },
+            "detections": detections,
             "anomalies": anomalies,
             "heatmap": heatmap_data_url,
             "breakdown": {

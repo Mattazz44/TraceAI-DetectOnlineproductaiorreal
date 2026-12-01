@@ -14,8 +14,10 @@ export default function ScoreBadge({
 
   const sizeClasses =
     size === 'lg'
-      ? 'px-3 py-1.5 text-sm gap-1.5'
-      : 'px-2.5 py-1 text-xs gap-1.5'
+      ? 'px-3 py-1.5 text-xs sm:text-sm gap-1.5'
+      : 'px-2 py-1 sm:px-2.5 text-xs gap-1 sm:gap-1.5'
+
+  const labelVisibility = size === 'lg' ? 'inline' : 'hidden sm:inline'
 
   return (
     <span
@@ -24,7 +26,7 @@ export default function ScoreBadge({
       aria-label={`${verdict.badge}, skor AI ${probability} persen`}
     >
       <Icon className="size-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
-      {showLabel && <span className="hidden sm:inline">{verdict.badge}</span>}
+      {showLabel && <span className={labelVisibility}>{verdict.badge}</span>}
       <span className="font-mono font-semibold tabular-nums">{probability}%</span>
     </span>
   )

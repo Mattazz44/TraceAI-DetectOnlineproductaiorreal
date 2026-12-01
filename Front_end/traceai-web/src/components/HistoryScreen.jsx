@@ -120,9 +120,9 @@ export default function HistoryScreen({
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 animate-fade-in">
+    <div className="mx-auto w-full max-w-full px-4 py-5 sm:max-w-6xl sm:px-6 sm:py-8 lg:px-8 animate-fade-in">
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -132,11 +132,11 @@ export default function HistoryScreen({
             <ChevronLeft className="size-5" strokeWidth={2.25} aria-hidden="true" />
           </button>
 
-          <div>
+          <div className="min-w-0">
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="text-2xl leading-tight font-extrabold tracking-[-0.025em] text-ink outline-none sm:text-[1.75rem]"
+              className="text-xl leading-tight font-extrabold tracking-[-0.025em] text-ink outline-none sm:text-[1.75rem]"
             >
               Riwayat Pemeriksaan
             </h1>
@@ -147,12 +147,12 @@ export default function HistoryScreen({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:flex-wrap min-[420px]:items-center">
           {scans.length > 0 && !confirmClear && (
             <button
               type="button"
               onClick={() => setConfirmClear(true)}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-card/95 px-3.5 text-xs font-semibold text-muted transition hover:border-ai-border hover:bg-ai-bg hover:text-ai-fg sm:flex-none"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-card/95 px-3.5 text-xs font-semibold text-muted transition hover:border-ai-border hover:bg-ai-bg hover:text-ai-fg active:scale-95 min-[420px]:w-auto min-[420px]:flex-1 sm:flex-none"
             >
               <Trash2 className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>Hapus Semua</span>
@@ -163,24 +163,24 @@ export default function HistoryScreen({
             <div
               role="group"
               aria-label="Konfirmasi hapus seluruh riwayat"
-              className="flex w-full flex-wrap items-center justify-between gap-1.5 rounded-xl border border-ai-border bg-ai-bg p-1.5 sm:w-auto animate-fade-in"
+              className="flex w-full flex-col gap-2 rounded-xl border border-ai-border bg-ai-bg p-2.5 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between sm:w-auto animate-fade-in"
             >
-              <span className="px-2 text-xs font-semibold text-ai-fg">Hapus semua?</span>
-              <div className="flex items-center gap-1.5">
+              <span className="px-1 text-xs font-semibold text-ai-fg">Hapus semua?</span>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     onClearScans()
                     setConfirmClear(false)
                   }}
-                  className="min-h-11 rounded-lg bg-ai-bar px-3 text-xs font-bold text-white transition hover:opacity-90"
+                  className="min-h-11 flex-1 rounded-lg bg-ai-bar px-3 text-xs font-bold text-white transition hover:opacity-90 active:scale-95 min-[420px]:flex-none"
                 >
                   Ya, Hapus
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className="min-h-11 rounded-lg bg-card px-3 text-xs font-semibold text-ink transition hover:bg-subtle"
+                  className="min-h-11 flex-1 rounded-lg bg-card px-3 text-xs font-semibold text-ink transition hover:bg-subtle active:scale-95 min-[420px]:flex-none"
                 >
                   Batal
                 </button>
@@ -191,7 +191,7 @@ export default function HistoryScreen({
           <button
             type="button"
             onClick={onNewScan}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-brand px-4 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-[1px] hover:bg-emerald-brand-hover active:scale-95 sm:min-h-11 sm:w-auto"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-brand px-4 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-[1px] hover:bg-emerald-brand-hover active:scale-95 min-[420px]:w-auto min-[420px]:flex-1 sm:min-h-11 sm:flex-none"
           >
             <Plus className="size-4 shrink-0" strokeWidth={2.25} aria-hidden="true" />
             <span>Periksa Gambar Baru</span>
@@ -200,9 +200,9 @@ export default function HistoryScreen({
       </div>
 
       {scans.length > 0 && (
-        <div className="mt-6 rounded-2xl border border-line bg-card/95 p-4 shadow-card">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="flex-1">
+        <div className="mt-5 rounded-2xl border border-line bg-card/95 p-3.5 shadow-card sm:mt-6 sm:p-4">
+          <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0 flex-1">
               <label
                 htmlFor="history-search-input"
                 className="mb-1.5 block text-xs font-semibold text-ink"
@@ -244,7 +244,7 @@ export default function HistoryScreen({
               <div
                 role="group"
                 aria-label="Filter status deteksi"
-                className="inline-flex flex-wrap rounded-xl border border-line bg-subtle p-1"
+                className="flex w-full flex-wrap gap-1 rounded-xl border border-line bg-subtle p-1 sm:w-auto sm:inline-flex"
               >
                 {FILTERS.map((item) => {
                   const active = filter === item.id
@@ -255,7 +255,7 @@ export default function HistoryScreen({
                       aria-pressed={active}
                       onClick={() => setFilter(item.id)}
                       className={[
-                        'min-h-11 rounded-lg px-2.5 text-xs font-semibold transition sm:px-3',
+                        'min-h-11 flex-1 rounded-lg px-2 text-[11.5px] font-semibold transition min-[390px]:text-xs sm:flex-none sm:px-3',
                         active ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink',
                       ].join(' ')}
                     >
@@ -268,7 +268,7 @@ export default function HistoryScreen({
               <div
                 role="group"
                 aria-label="Tata letak daftar riwayat"
-                className="inline-flex rounded-xl border border-line bg-subtle p-1"
+                className="inline-flex gap-1 rounded-xl border border-line bg-subtle p-1"
               >
                 <button
                   type="button"
@@ -322,19 +322,21 @@ export default function HistoryScreen({
         ) : (
           groups.map((group) => (
             <section key={group.key} aria-labelledby={`group-${group.key}`}>
-              <div className="mb-3 flex items-baseline justify-between border-b border-line pb-1.5">
+              <div className="mb-3 flex items-baseline justify-between gap-2 border-b border-line pb-1.5">
                 <h2 id={`group-${group.key}`} className="text-sm font-bold text-ink">
                   {group.label}
                 </h2>
                 {group.date && (
-                  <span className="text-xs font-medium text-muted tabular-nums">{group.date}</span>
+                  <span className="shrink-0 text-xs font-medium text-muted tabular-nums">
+                    {group.date}
+                  </span>
                 )}
               </div>
 
               {viewMode === 'grid' ? (
-                <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {group.items.map((scan) => (
-                    <li key={scan.id}>
+                    <li key={scan.id} className="min-w-0">
                       <HistoryGridCard
                         scan={scan}
                         onSelect={() => onSelectScan(scan)}
@@ -346,7 +348,7 @@ export default function HistoryScreen({
               ) : (
                 <ul className="space-y-2.5">
                   {group.items.map((scan) => (
-                    <li key={scan.id}>
+                    <li key={scan.id} className="min-w-0">
                       <HistoryListRow
                         scan={scan}
                         onSelect={() => onSelectScan(scan)}
@@ -371,15 +373,15 @@ function HistoryListRow({ scan, onSelect, onRemove }) {
     meta?.width && meta?.height ? `${time} · ${meta.width}x${meta.height} px` : time
 
   return (
-    <div className="flex items-center gap-2 rounded-2xl border border-line bg-card/95 p-2.5 shadow-card transition hover:border-edge">
+    <div className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-2xl border border-line bg-card/95 p-2 shadow-card transition hover:border-edge sm:gap-2 sm:p-2.5">
       <button
         type="button"
         onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left sm:gap-3.5"
+        className="group flex min-h-14 w-0 min-w-0 flex-1 items-center gap-2.5 overflow-hidden rounded-xl p-1 text-left transition-transform duration-150 active:scale-[0.99] sm:gap-3.5"
         aria-label={`Buka laporan ${scan.name}, skor AI ${scan.probability} persen`}
       >
         <ScanThumb scan={scan} size="lg" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-hidden">
           <p className="truncate text-sm font-bold text-ink sm:text-[15px]" title={scan.name}>
             {scan.name}
           </p>
@@ -400,7 +402,7 @@ function HistoryListRow({ scan, onSelect, onRemove }) {
         }}
         aria-label={`Hapus ${scan.name} dari riwayat`}
         title="Hapus item riwayat"
-        className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-ai-bg hover:text-ai-fg"
+        className="grid size-11 shrink-0 place-items-center rounded-xl text-muted transition hover:bg-ai-bg hover:text-ai-fg active:scale-95"
       >
         <Trash2 className="size-4" strokeWidth={2} aria-hidden="true" />
       </button>
@@ -415,11 +417,11 @@ function HistoryGridCard({ scan, onSelect, onRemove }) {
     meta?.width && meta?.height ? `${time} · ${meta.width}x${meta.height} px` : time
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card/95 shadow-card transition hover:border-edge">
+    <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-card/95 shadow-card transition hover:border-edge">
       <button
         type="button"
         onClick={onSelect}
-        className="group flex flex-1 flex-col text-left"
+        className="group flex min-w-0 flex-1 flex-col text-left"
         aria-label={`Buka laporan ${scan.name}, skor AI ${scan.probability} persen`}
       >
         <div className="flex h-44 w-full items-center justify-center overflow-hidden border-b border-line bg-stage p-2.5">
@@ -436,12 +438,14 @@ function HistoryGridCard({ scan, onSelect, onRemove }) {
           )}
         </div>
 
-        <div className="flex flex-1 flex-col justify-between p-4">
-          <p className="line-clamp-1 text-sm font-bold text-ink" title={scan.name}>
+        <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
+          <p className="truncate text-sm font-bold text-ink" title={scan.name}>
             {scan.name}
           </p>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="truncate text-xs text-muted tabular-nums">{subline}</span>
+          <div className="mt-3 flex min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 flex-1 truncate text-xs text-muted tabular-nums">
+              {subline}
+            </span>
             <ScoreBadge
               probability={scan.probability}
               isAiGenerated={scan.isAiGenerated}
@@ -460,7 +464,7 @@ function HistoryGridCard({ scan, onSelect, onRemove }) {
             onRemove()
           }}
           aria-label={`Hapus ${scan.name} dari riwayat`}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-muted transition hover:bg-ai-bg hover:text-ai-fg"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-muted transition hover:bg-ai-bg hover:text-ai-fg active:scale-95"
         >
           <Trash2 className="size-3.5" strokeWidth={2} aria-hidden="true" />
           <span>Hapus</span>
@@ -472,7 +476,7 @@ function HistoryGridCard({ scan, onSelect, onRemove }) {
 
 function EmptyState({ title, message, actionLabel, onAction }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-card/95 px-6 py-12 text-center shadow-card">
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-line bg-card/95 px-5 py-10 text-center shadow-card sm:px-6 sm:py-12">
       <span
         aria-hidden="true"
         className="grid size-12 place-items-center rounded-2xl border border-line bg-subtle text-muted"
@@ -485,7 +489,7 @@ function EmptyState({ title, message, actionLabel, onAction }) {
         <button
           type="button"
           onClick={onAction}
-          className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg transition hover:bg-action-hover sm:min-h-11 sm:w-auto"
+          className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg transition hover:bg-action-hover active:scale-95 sm:min-h-11 sm:w-auto"
         >
           {actionLabel}
         </button>

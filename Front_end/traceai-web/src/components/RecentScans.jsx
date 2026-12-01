@@ -39,28 +39,27 @@ export default function RecentScans({
   return (
     <section
       aria-labelledby="recent-heading"
-      className="rounded-2xl border border-line bg-card/95 p-4 shadow-card transition-all duration-300 hover:shadow-card-hover sm:p-5"
+      className="w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-line bg-card/95 p-4 shadow-card transition-all duration-300 hover:shadow-card-hover sm:p-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2
-            id="recent-heading"
-            className="text-base font-bold tracking-[-0.02em] text-ink transition-colors duration-300"
-          >
-            Riwayat Terbaru
-          </h2>
-          <p className="mt-0.5 text-xs text-muted transition-colors duration-300">
-            Tersimpan lokal di peramban perangkat ini
-          </p>
-        </div>
+      <div className="grid w-full min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-2 sm:gap-y-1">
+        <h2
+          id="recent-heading"
+          className="min-w-0 truncate text-[15px] font-bold tracking-[-0.02em] text-ink transition-colors duration-300 sm:text-base"
+        >
+          Riwayat Terbaru
+        </h2>
+
+        <p className="-mt-1.5 text-xs text-muted transition-colors duration-300 sm:col-span-2 sm:row-start-2 sm:mt-0">
+          Tersimpan lokal di peramban perangkat ini
+        </p>
 
         {scans.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex w-full shrink-0 flex-row flex-nowrap items-center gap-1.5 sm:col-start-2 sm:row-start-1 sm:w-auto">
             {onClearAll && !confirmClear && (
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line bg-card px-3 text-xs font-semibold text-muted transition-all duration-200 hover:border-ai-border hover:bg-ai-bg hover:text-ai-fg active:scale-95"
+                className="relative inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-semibold text-muted transition-all duration-200 after:absolute after:-inset-x-0 after:-inset-y-2 after:content-[''] hover:border-ai-border hover:bg-ai-bg hover:text-ai-fg active:scale-95 sm:flex-none lg:px-2 lg:text-[11px] xl:px-2.5 xl:text-xs"
               >
                 <Trash2 className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>Hapus Semua</span>
@@ -70,10 +69,10 @@ export default function RecentScans({
             <button
               type="button"
               onClick={onSeeAll}
-              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-line bg-subtle px-3 text-xs font-semibold text-ink tabular-nums transition-all duration-200 hover:-translate-y-[1px] hover:border-edge active:scale-95"
+              className="relative inline-flex flex-1 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink tabular-nums transition-all duration-200 after:absolute after:-inset-x-0 after:-inset-y-2 after:content-[''] hover:-translate-y-[1px] hover:border-edge active:scale-95 sm:flex-none lg:px-2 lg:text-[11px] xl:px-2.5 xl:text-xs"
             >
               <span>Lihat Semua ({scans.length})</span>
-              <ChevronRight className="size-3.5" strokeWidth={2.25} aria-hidden="true" />
+              <ChevronRight className="size-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -83,26 +82,26 @@ export default function RecentScans({
         <div
           role="group"
           aria-label="Konfirmasi hapus seluruh riwayat terbaru"
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ai-border bg-ai-bg p-3 transition-colors duration-300 animate-fade-in"
+          className="mt-3 flex w-full max-w-full flex-col gap-2.5 rounded-xl border border-ai-border bg-ai-bg p-3 transition-colors duration-300 sm:flex-row sm:items-center sm:justify-between animate-fade-in"
         >
           <p className="text-xs font-semibold text-ai-fg tabular-nums">
             Hapus seluruh {scans.length} riwayat tersimpan?
           </p>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 flex-row flex-nowrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 onClearAll?.()
                 setConfirmClear(false)
               }}
-              className="min-h-11 rounded-lg bg-ai-bar px-3 text-xs font-bold text-white transition-all duration-200 hover:opacity-90 active:scale-95"
+              className="min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg bg-ai-bar px-3 text-xs font-bold text-white transition-all duration-200 hover:opacity-90 active:scale-95 sm:flex-none"
             >
               Ya, Hapus
             </button>
             <button
               type="button"
               onClick={() => setConfirmClear(false)}
-              className="min-h-11 rounded-lg bg-card px-3 text-xs font-semibold text-ink transition-all duration-200 hover:bg-subtle active:scale-95"
+              className="min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-lg bg-card px-3 text-xs font-semibold text-ink transition-all duration-200 hover:bg-subtle active:scale-95 sm:flex-none"
             >
               Batal
             </button>
@@ -111,7 +110,7 @@ export default function RecentScans({
       )}
 
       {visible.length === 0 ? (
-        <div className="mt-4 flex flex-col items-center rounded-xl border border-dashed border-line bg-subtle/50 px-4 py-8 text-center transition-colors duration-300">
+        <div className="mt-4 flex w-full max-w-full flex-col items-center rounded-xl border border-dashed border-line bg-subtle/50 px-4 py-8 text-center transition-colors duration-300">
           <span
             aria-hidden="true"
             className="grid size-10 place-items-center rounded-xl border border-line bg-card text-muted transition-colors duration-300"
@@ -121,12 +120,12 @@ export default function RecentScans({
           <p className="mt-3 text-sm font-semibold text-ink transition-colors duration-300">
             Belum ada pemeriksaan tersimpan
           </p>
-          <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted transition-colors duration-300">
-            Unggah foto produk di panel samping untuk melihat skor keaslian, peta panas area janggal, dan rincian EXIF.
+          <p className="mt-1 max-w-full text-xs leading-relaxed text-muted transition-colors duration-300 sm:max-w-xs">
+            Unggah foto produk di panel unggah untuk melihat skor keaslian, peta panas area janggal, dan rincian EXIF.
           </p>
         </div>
       ) : (
-        <ul className="mt-4 space-y-2.5">
+        <ul className="mt-4 grid w-full max-w-full grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-1">
           {visible.map((scan) => {
             const stamp = scan.scannedAt ? timeFormatter.format(scan.scannedAt) : 'Waktu tidak tercatat'
             const dims = scan.details?.imageMeta
@@ -138,20 +137,26 @@ export default function RecentScans({
             return (
               <li
                 key={scan.id}
-                className="flex items-center gap-1.5 rounded-xl border border-line bg-subtle/40 p-1.5 transition-all duration-200 hover:border-edge hover:bg-subtle/80"
+                className="flex w-full max-w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border border-line bg-subtle/40 p-2.5 transition-all duration-200 hover:border-edge hover:bg-subtle/80"
               >
                 <button
                   type="button"
                   onClick={() => onSelect(scan)}
-                  className="group flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left transition-transform duration-150 active:scale-[0.99]"
+                  className="group flex min-h-11 w-0 min-w-0 flex-1 items-center gap-2.5 overflow-hidden rounded-lg text-left transition-transform duration-150 active:scale-[0.99]"
                   aria-label={`Buka laporan ${scan.name}, skor AI ${scan.probability} persen`}
                 >
                   <ScanThumb scan={scan} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-ink transition-colors duration-300" title={scan.name}>
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <p
+                      className="block w-full truncate text-sm font-semibold text-ink transition-colors duration-300"
+                      title={scan.name}
+                    >
                       {scan.name}
                     </p>
-                    <p className="mt-0.5 truncate text-xs text-muted tabular-nums transition-colors duration-300">
+                    <p
+                      className="mt-0.5 block w-full truncate text-xs text-muted tabular-nums transition-colors duration-300"
+                      title={metaLine}
+                    >
                       {metaLine}
                     </p>
                   </div>

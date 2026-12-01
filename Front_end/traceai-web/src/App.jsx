@@ -314,7 +314,7 @@ export default function App() {
   }
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col text-ink">
+    <div className="relative isolate flex min-h-screen min-h-dvh w-full max-w-full flex-col overflow-x-hidden text-ink">
       <InteractiveBackground theme={theme} paused={bgPaused} />
 
       <Header
@@ -328,7 +328,7 @@ export default function App() {
         }}
       />
 
-      <main id="pemeriksaan" className="flex-1">
+      <main id="pemeriksaan" className="flex w-full max-w-full min-w-0 flex-1 flex-col">
         {renderScreen()}
       </main>
 
