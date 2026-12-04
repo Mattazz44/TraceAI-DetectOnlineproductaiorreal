@@ -22,15 +22,21 @@ logger = logging.getLogger("traceai")
 
 app = FastAPI(title="TraceAI Forensic API", version="2.0.0")
 
+
+def _resolve_cors_settings() -> tuple[list[str], bool]:
+    raw_origins = os.getenv("ALLOWED_ORIGINS", "*").strip()
+    if not raw_origins or raw_origins == "*":
+        return ["*"], False
+    origins = [origin.strip().rstrip("/") for origin in raw_origins.split(",") if origin.strip()]
+    return (origins, True) if origins else (["*"], False)
+
+
+CORS_ORIGINS, CORS_ALLOW_CREDENTIALS = _resolve_cors_settings()
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-    ],
-    allow_credentials=True,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=CORS_ALLOW_CREDENTIALS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
